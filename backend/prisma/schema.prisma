@@ -1,0 +1,256 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  username  String   @unique
+  firstName String
+  lastName  String
+  avatar    String?
+  bio       String?
+  location  String?
+  phone     String?
+  isVerified Boolean @default(false)
+  ecoScore  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  items        Item[]
+  sentMessages Message[] @relation("MessageSender")
+  receivedMessages Message[] @relation("MessageReceiver")
+  sentReviews  Review[] @relation("ReviewSender")
+  receivedReviews Review[] @relation("ReviewReceiver")
+  buyerTransactions Transaction[] @relation("Buyer")
+  sellerTransactions Transaction[] @relation("Seller")
+  userBadges   UserBadge[]
+  activities   Activity[]
+
+  @@map("users")
+}
+
+model Item {
+  id          String      @id @default(cuid())
+  title       String
+  description String
+  price       Float
+  originalPrice Float?
+  condition   ItemCondition
+  category    Category
+  subcategory String?
+  images      String[]
+  location    String
+  latitude    Float?
+  longitude   Float?
+  sellerId    String
+  status      ItemStatus  @default(ACTIVE)
+  ecoScore    Int         @default(0)
+  carbonFootprint Float?
+  tags        String[]
+  isDonation  Boolean     @default(false)
+  donationTarget String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Relations
+  seller        User @relation(fields: [sellerId], references: [id])
+  transactions  Transaction[]
+  conversations Conversation[]
+
+  @@map("items")
+}
+
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String
+  senderId       String
+  receiverId     String
+  content        String
+  type           MessageType @default(TEXT)
+  isRead         Boolean     @default(false)
+  createdAt      DateTime    @default(now())
+
+  // Relations
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+  sender      User          @relation("MessageSender", fields: [senderId], references: [id])
+  receiver    User          @relation("MessageReceiver", fields: [receiverId], references: [id])
+
+  @@map("messages")
+}
+
+model Conversation {
+  id           String    @id @default(cuid())
+  participants String[]
+  itemId       String?
+  unreadCount  Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  item     Item?     @relation(fields: [itemId], references: [id])
+  messages Message[]
+
+  @@map("conversations")
+}
+
+model Transaction {
+  id            String          @id @default(cuid())
+  itemId        String
+  buyerId       String
+  sellerId      String
+  amount        Float
+  status        TransactionStatus @default(PENDING)
+  paymentMethod PaymentMethod
+  paymentId     String?
+  shippingAddress Json?
+  trackingNumber String?
+  completedAt   DateTime?
+  createdAt     DateTime        @default(now())
+
+  // Relations
+  item   Item   @relation(fields: [itemId], references: [id])
+  buyer  User   @relation("Buyer", fields: [buyerId], references: [id])
+  seller User   @relation("Seller", fields: [sellerId], references: [id])
+  reviews Review[]
+
+  @@map("transactions")
+}
+
+model Review {
+  id            String     @id @default(cuid())
+  transactionId String
+  reviewerId    String
+  revieweeId    String
+  rating        Int
+  comment       String?
+  type          ReviewType
+  createdAt     DateTime   @default(now())
+
+  // Relations
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  reviewer    User        @relation("ReviewSender", fields: [reviewerId], references: [id])
+  reviewee    User        @relation("ReviewReceiver", fields: [revieweeId], references: [id])
+
+  @@map("reviews")
+}
+
+model Badge {
+  id          String        @id @default(cuid())
+  name        String        @unique
+  description String
+  icon        String
+  color       String
+  criteria    Json
+  createdAt   DateTime      @default(now())
+
+  // Relations
+  userBadges UserBadge[]
+
+  @@map("badges")
+}
+
+model UserBadge {
+  id      String @id @default(cuid())
+  userId  String
+  badgeId String
+  earnedAt DateTime @default(now())
+
+  // Relations
+  user  User  @relation(fields: [userId], references: [id])
+  badge Badge @relation(fields: [badgeId], references: [id])
+
+  @@unique([userId, badgeId])
+  @@map("user_badges")
+}
+
+model Activity {
+  id          String       @id @default(cuid())
+  userId      String
+  type        ActivityType
+  description String
+  metadata    Json?
+  timestamp   DateTime     @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("activities")
+}
+
+// Enums
+enum ItemCondition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+  POOR
+}
+
+enum ItemStatus {
+  ACTIVE
+  SOLD
+  PENDING
+  CANCELLED
+  DONATED
+}
+
+enum Category {
+  ELECTRONICS
+  CLOTHING
+  FURNITURE
+  BOOKS
+  SPORTS
+  HOME_GARDEN
+  TOYS
+  VEHICLES
+  OTHER
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  OFFER
+  SYSTEM
+}
+
+enum TransactionStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  STRIPE
+  PAYPAL
+  CASH
+  BANK_TRANSFER
+}
+
+enum ReviewType {
+  SELLER
+  BUYER
+  ITEM
+}
+
+enum ActivityType {
+  ITEM_LISTED
+  ITEM_SOLD
+  ITEM_PURCHASED
+  ITEM_DONATED
+  REVIEW_RECEIVED
+  BADGE_EARNED
+  MESSAGE_RECEIVED
+}
